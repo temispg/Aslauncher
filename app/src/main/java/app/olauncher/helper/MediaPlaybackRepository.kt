@@ -81,7 +81,7 @@ class MediaPlaybackRepository(context: Context) {
         updateFromControllers(controllers)
     }
 
-    /** Hides the currently shown track, mirroring a swipe away in the notification shade. */
+    /** Stops playback and dismisses the current track, mirroring the X button on a media notification. */
     fun dismissCurrent() {
         val controller = activeController ?: return
         val metadata = controller.metadata
@@ -90,6 +90,7 @@ class MediaPlaybackRepository(context: Context) {
             title = titleOf(metadata),
             artist = artistOf(metadata)
         )
+        runCatching { controller.transportControls.stop() }
         MusicListenerService.cancelMediaNotification(controller.packageName)
         pushStateFromController(controller)
     }

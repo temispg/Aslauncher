@@ -5,12 +5,14 @@ import android.content.pm.LauncherApps
 import android.os.UserHandle
 import android.text.Editable
 import android.text.TextWatcher
+import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.widget.Filter
 import android.widget.Filterable
+import android.widget.TextView
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
@@ -40,6 +42,7 @@ class AppDrawerAdapter(
     companion object {
         const val VIEW_TYPE_APP = 0
         const val VIEW_TYPE_PRIVATE_HEADER = 1
+        const val VIEW_TYPE_SECTION_HEADER = 2
 
         val DIFF_CALLBACK = object : DiffUtil.ItemCallback<AppModel>() {
             override fun areItemsTheSame(oldItem: AppModel, newItem: AppModel): Boolean = when {
@@ -50,6 +53,9 @@ class AppDrawerAdapter(
                     oldItem.shortcutId == newItem.shortcutId && oldItem.user == newItem.user
 
                 oldItem is AppModel.PrivateSpaceHeader && newItem is AppModel.PrivateSpaceHeader -> true
+
+                oldItem is AppModel.SectionHeader && newItem is AppModel.SectionHeader ->
+                    oldItem.letter == newItem.letter
 
                 else -> false
             }
@@ -73,6 +79,7 @@ class AppDrawerAdapter(
     override fun getItemViewType(position: Int): Int {
         return when (appFilteredList.getOrNull(position)) {
             is AppModel.PrivateSpaceHeader -> VIEW_TYPE_PRIVATE_HEADER
+            is AppModel.SectionHeader -> VIEW_TYPE_SECTION_HEADER
             else -> VIEW_TYPE_APP
         }
     }
@@ -86,6 +93,8 @@ class AppDrawerAdapter(
                     false
                 )
             )
+
+            VIEW_TYPE_SECTION_HEADER -> SectionHeaderViewHolder(parent)
 
             else -> ViewHolder(
                 AdapterAppDrawerBinding.inflate(
@@ -108,6 +117,10 @@ class AppDrawerAdapter(
                         privateSpaceToggleListener,
                         privateSpaceSettingsListener,
                     )
+                }
+
+                is SectionHeaderViewHolder -> {
+                    holder.bind((appModel as AppModel.SectionHeader).letter)
                 }
 
                 is ViewHolder -> holder.bind(
@@ -137,7 +150,9 @@ class AppDrawerAdapter(
 
                 val appFilteredList = (if (charSearch.isNullOrBlank()) appsList
                 else appsList.filter { app ->
-                    app !is AppModel.PrivateSpaceHeader && appLabelMatches(app.appLabel, charSearch)
+                    app !is AppModel.PrivateSpaceHeader
+                            && app !is AppModel.SectionHeader
+                            && appLabelMatches(app.appLabel, charSearch)
                 } as MutableList<AppModel>)
 
                 val filterResults = FilterResults()
@@ -166,6 +181,7 @@ class AppDrawerAdapter(
                 && flag == Constants.FLAG_LAUNCH_APP
                 && appFilteredList.isNotEmpty()
                 && appFilteredList[0] !is AppModel.PrivateSpaceHeader
+                && appFilteredList[0] !is AppModel.SectionHeader
             ) appClickListener(appFilteredList[0])
         } catch (e: Exception) {
             e.printStackTrace()
@@ -195,14 +211,93 @@ class AppDrawerAdapter(
                 user = android.os.Process.myUserHandle()
             )
         )
-        this.appsList = appsList
-        this.appFilteredList = appsList
-        submitList(appsList)
+        this.appsList = insertSectionHeaders(appsList)
+        this.appFilteredList = this.appsList
+        submitList(this.appsList)
+    }
+
+    private fun insertSectionHeaders(appsList: MutableList<AppModel>): MutableList<AppModel> {
+        val result = mutableListOf<AppModel>()
+        var lastLetter: Char? = null
+
+        for (app in appsList) {
+            if (app is AppModel.PrivateSpaceHeader) {
+                result.add(app)
+                lastLetter = null
+                continue
+            }
+            val label = app.appLabel
+            if (label.isBlank()) {
+                result.add(app)
+                continue
+            }
+            val firstChar = label[0].uppercaseChar()
+            val sectionChar = if (firstChar in 'A'..'Z') firstChar else '#'
+            if (sectionChar != lastLetter) {
+                result.add(AppModel.SectionHeader(letter = sectionChar.toString()))
+                lastLetter = sectionChar
+            }
+            result.add(app)
+        }
+        return result
     }
 
     fun launchFirstInList() {
-        val first = appFilteredList.firstOrNull { it !is AppModel.PrivateSpaceHeader }
+        val first = appFilteredList.firstOrNull {
+            it !is AppModel.PrivateSpaceHeader && it !is AppModel.SectionHeader
+        }
         if (first != null) appClickListener(first)
+    }
+
+    fun getSectionIndex(): Map<Char, Int> {
+        val index = mutableMapOf<Char, Int>()
+        for (i in appFilteredList.indices) {
+            val app = appFilteredList[i]
+            if (app is AppModel.SectionHeader) {
+                val key = app.letter.firstOrNull() ?: continue
+                if (key !in index) {
+                    index[key] = i
+                }
+                continue
+            }
+            if (app is AppModel.PrivateSpaceHeader) continue
+            val label = app.appLabel
+            if (label.isBlank()) continue
+            val firstChar = label[0].uppercaseChar()
+            val key = if (firstChar in 'A'..'Z') firstChar else '#'
+            if (key !in index) {
+                index[key] = i
+            }
+        }
+        return index
+    }
+
+    class SectionHeaderViewHolder(parent: ViewGroup) :
+        RecyclerView.ViewHolder(createView(parent)) {
+
+        companion object {
+            private fun createView(parent: ViewGroup): TextView {
+                return TextView(parent.context).apply {
+                    layoutParams = RecyclerView.LayoutParams(
+                        RecyclerView.LayoutParams.MATCH_PARENT,
+                        RecyclerView.LayoutParams.WRAP_CONTENT
+                    )
+                    val padTop = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 16f, resources.displayMetrics).toInt()
+                    val padBottom = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 4f, resources.displayMetrics).toInt()
+                    val padH = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 20f, resources.displayMetrics).toInt()
+                    setPadding(padH, padTop, padH, padBottom)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                    alpha = 0.5f
+                    val typedValue = TypedValue()
+                    context.theme.resolveAttribute(R.attr.primaryColor, typedValue, true)
+                    setTextColor(typedValue.data)
+                }
+            }
+        }
+
+        fun bind(letter: String) {
+            (itemView as TextView).text = letter
+        }
     }
 
     class PrivateSpaceHeaderViewHolder(private val binding: AdapterPrivateSpaceHeaderBinding) :

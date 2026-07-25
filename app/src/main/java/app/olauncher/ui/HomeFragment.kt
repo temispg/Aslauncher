@@ -59,6 +59,8 @@ import app.olauncher.helper.openSearch
 import app.olauncher.helper.setPlainWallpaperByTheme
 import app.olauncher.helper.showToast
 import app.olauncher.helper.WidgetHostManager
+import android.view.MotionEvent
+import app.olauncher.MainActivity
 import app.olauncher.listener.OnSwipeTouchListener
 import app.olauncher.listener.SwipeDismissTouchListener
 import app.olauncher.listener.ViewSwipeTouchListener
@@ -94,6 +96,8 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
 
     private var homeAppViews: List<TextView> = emptyList()
     private var headerBottom = UNMEASURED
+
+    private val edgeThresholdPx by lazy { 28.dpToPx() }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentHomeBinding.inflate(inflater, container, false)
@@ -274,7 +278,16 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
 
     private fun initSwipeTouchListener() {
         val context = requireContext()
-        binding.mainLayout.setOnTouchListener(getSwipeGestureListener(context))
+        val swipeListener = getSwipeGestureListener(context)
+        binding.mainLayout.setOnTouchListener { view, event ->
+            if (isRightEdgeTouch(event)) {
+                (activity as? MainActivity)?.isRailGestureActive = true
+                showAppList(Constants.FLAG_LAUNCH_APP)
+                true
+            } else {
+                swipeListener.onTouch(view, event)
+            }
+        }
         binding.homeAppHeadphone.setOnTouchListener(getViewSwipeTouchListener(context, binding.homeAppHeadphone))
         binding.homeApp1.setOnTouchListener(getViewSwipeTouchListener(context, binding.homeApp1))
         binding.homeApp2.setOnTouchListener(getViewSwipeTouchListener(context, binding.homeApp2))
@@ -284,6 +297,12 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
         binding.homeApp6.setOnTouchListener(getViewSwipeTouchListener(context, binding.homeApp6))
         binding.homeApp7.setOnTouchListener(getViewSwipeTouchListener(context, binding.homeApp7))
         binding.homeApp8.setOnTouchListener(getViewSwipeTouchListener(context, binding.homeApp8))
+    }
+
+    private fun isRightEdgeTouch(event: MotionEvent): Boolean {
+        if (event.action != MotionEvent.ACTION_DOWN) return false
+        val screenWidth = resources.displayMetrics.widthPixels
+        return event.x >= screenWidth - edgeThresholdPx
     }
 
     private fun initClickListeners() {

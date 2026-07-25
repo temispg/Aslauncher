@@ -38,6 +38,16 @@ sealed class AppModel : Comparable<AppModel> {
         override val isNew: Boolean = false
     }
 
+    data class SectionHeader(
+        val letter: String,
+    ) : AppModel() {
+        override val appLabel: String = letter
+        override val key: CollationKey? = null
+        override val appPackage: String = ""
+        override val user: UserHandle = android.os.Process.myUserHandle()
+        override val isNew: Boolean = false
+    }
+
     override fun compareTo(other: AppModel): Int = when {
         key != null && other.key != null -> key!!.compareTo(other.key)
         else -> appLabel.compareTo(other.appLabel, true)

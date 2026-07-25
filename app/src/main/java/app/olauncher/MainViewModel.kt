@@ -128,6 +128,7 @@ class MainViewModel(
     private fun saveHomeApp(appModel: AppModel, position: Int) {
         when (appModel) {
             is AppModel.PrivateSpaceHeader -> return
+            is AppModel.SectionHeader -> return
             is AppModel.App -> {
                 when (position) {
                     1 -> {
@@ -286,6 +287,7 @@ class MainViewModel(
     private fun saveSwipeApp(appModel: AppModel, isLeft: Boolean) {
         when (appModel) {
             is AppModel.PrivateSpaceHeader -> return
+            is AppModel.SectionHeader -> return
             is AppModel.App -> {
                 if (isLeft) {
                     prefs.appNameSwipeLeft = appModel.appLabel

@@ -12,6 +12,7 @@ import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
 import androidx.activity.OnBackPressedCallback
@@ -42,6 +43,8 @@ import app.olauncher.helper.shareApp
 import app.olauncher.helper.showLauncherSelector
 import app.olauncher.helper.showToast
 import app.olauncher.helper.WidgetHostManager
+import app.olauncher.ui.AlphabetRailView
+import app.olauncher.ui.AppDrawerFragment
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -56,6 +59,7 @@ class MainActivity : AppCompatActivity() {
     private var timerJob: Job? = null
     private var isResumed = false
     private var profileReceiver: BroadcastReceiver? = null
+    var isRailGestureActive = false
 
 //    override fun onBackPressed() {
 //        if (navController.currentDestination?.id != R.id.mainFragment)
@@ -67,6 +71,37 @@ class MainActivity : AppCompatActivity() {
         newConfig.fontScale = Prefs(context).textSizeScale
         applyOverrideConfiguration(newConfig)
         super.attachBaseContext(context)
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (isRailGestureActive) {
+            val rail = findCurrentAlphabetRail()
+            if (rail != null && rail.isAttachedToWindow) {
+                val location = IntArray(2)
+                rail.getLocationOnScreen(location)
+                val localY = ev.rawY - location[1]
+                val translated = MotionEvent.obtain(
+                    ev.downTime, ev.eventTime, ev.action,
+                    rail.width / 2f, localY, ev.metaState
+                )
+                rail.dispatchTouchEvent(translated)
+                translated.recycle()
+            }
+            if (ev.action == MotionEvent.ACTION_UP || ev.action == MotionEvent.ACTION_CANCEL) {
+                isRailGestureActive = false
+            }
+            return true
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
+    private fun findCurrentAlphabetRail(): AlphabetRailView? {
+        val navHost = supportFragmentManager.findFragmentById(R.id.nav_host_fragment)
+        val currentFragment = navHost?.childFragmentManager?.fragments?.firstOrNull()
+        if (currentFragment is AppDrawerFragment) {
+            return currentFragment.view?.findViewById(R.id.alphabetRail)
+        }
+        return null
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

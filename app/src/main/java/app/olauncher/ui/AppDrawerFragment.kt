@@ -18,6 +18,7 @@ import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.RecyclerView.Recycler
+import app.olauncher.MainActivity
 import app.olauncher.MainViewModel
 import app.olauncher.R
 import app.olauncher.data.AppModel
@@ -46,6 +47,7 @@ class AppDrawerFragment : BaseFragment() {
 
     private var flag = Constants.FLAG_LAUNCH_APP
     private var canRename = false
+    private var pendingScrollLetter: String? = null
     private var currentAppList: List<AppModel>? = null
     private var currentPrivateSpaceApps: List<AppModel>? = null
     private var currentPrivateSpaceLocked: Boolean = true
@@ -70,6 +72,7 @@ class AppDrawerFragment : BaseFragment() {
         arguments?.let {
             flag = it.getInt(Constants.Key.FLAG, Constants.FLAG_LAUNCH_APP)
             canRename = it.getBoolean(Constants.Key.RENAME, false)
+            pendingScrollLetter = it.getString(Constants.Key.SCROLL_TO_LETTER)
         }
 
         initViews()
@@ -89,6 +92,22 @@ class AppDrawerFragment : BaseFragment() {
             searchTextView?.gravity = prefs.appLabelAlignment
         } catch (e: Exception) {
             e.printStackTrace()
+        }
+        initAlphabetRail()
+    }
+
+    private fun initAlphabetRail() {
+        binding.alphabetRail.onCharacterSelected = { character ->
+            val sectionIndex = adapter.getSectionIndex()
+            val position = sectionIndex[character.firstOrNull() ?: ' ']
+            if (position != null) {
+                linearLayoutManager.scrollToPositionWithOffset(position, 0)
+            }
+        }
+        binding.alphabetRail.onTouchStateChanged = { isTouching ->
+            if (isTouching) {
+                binding.search.hideKeyboard()
+            }
         }
     }
 
@@ -110,6 +129,9 @@ class AppDrawerFragment : BaseFragment() {
                     adapter.filter.filter(newText)
                     binding.appRename.visibility =
                         if (canRename && newText.isNotBlank()) View.VISIBLE else View.GONE
+                    binding.alphabetRail.visibility =
+                        if (newText.isBlank()) View.VISIBLE else View.GONE
+                    if (newText.isBlank()) updateAlphabetRail()
                     return true
                 } catch (e: Exception) {
                     e.printStackTrace()
@@ -168,6 +190,7 @@ class AppDrawerFragment : BaseFragment() {
             appDeleteListener = { appModel ->
                 when (appModel) {
                     is AppModel.PrivateSpaceHeader -> {}
+                    is AppModel.SectionHeader -> {}
                     is AppModel.PinnedShortcut ->
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1) {
                             requireContext().deletePinnedShortcut(
@@ -266,6 +289,7 @@ class AppDrawerFragment : BaseFragment() {
             viewModel.hiddenApps.observe(viewLifecycleOwner) {
                 it?.let {
                     adapter.setAppList(it.toMutableList())
+                    updateAlphabetRail()
                 }
             }
         } else {
@@ -303,6 +327,25 @@ class AppDrawerFragment : BaseFragment() {
 
         adapter.setAppList(combined)
         adapter.filter.filter(binding.search.query)
+        updateAlphabetRail()
+        scrollToPendingLetter()
+    }
+
+    private fun scrollToPendingLetter() {
+        val letter = pendingScrollLetter ?: return
+        pendingScrollLetter = null
+        val sectionIndex = adapter.getSectionIndex()
+        val position = sectionIndex[letter.firstOrNull() ?: ' ']
+        if (position != null) {
+            linearLayoutManager.scrollToPositionWithOffset(position, 0)
+        }
+        binding.alphabetRail.setActiveCharacter(letter)
+    }
+
+    private fun updateAlphabetRail() {
+        val sectionIndex = adapter.getSectionIndex()
+        val inRangeChars = sectionIndex.keys.map { it.toString() }.toSet()
+        binding.alphabetRail.updateCharacters(inRangeChars)
     }
 
     private fun initClickListeners() {
@@ -364,7 +407,9 @@ class AppDrawerFragment : BaseFragment() {
     override fun onStart() {
         super.onStart()
         cachedIsCjkKeyboard = null
-        binding.search.showKeyboard(prefs.autoShowKeyboard)
+        val isRailGesture = (activity as? MainActivity)?.isRailGestureActive == true
+        if (pendingScrollLetter == null && !isRailGesture)
+            binding.search.showKeyboard(prefs.autoShowKeyboard)
     }
 
     override fun onStop() {
