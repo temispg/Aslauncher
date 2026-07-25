@@ -87,6 +87,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
         populateStatusBar()
         populateDateTime()
         populateSwipeApps()
+        populateHeadphoneApp()
         populateSwipeDownAction()
         populateActionHints()
         showInstagram = requireContext().isCountryIn()
@@ -172,6 +173,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
 
             R.id.swipeLeftApp -> showAppListIfEnabled(Constants.FLAG_SET_SWIPE_LEFT_APP)
             R.id.swipeRightApp -> showAppListIfEnabled(Constants.FLAG_SET_SWIPE_RIGHT_APP)
+            R.id.headphoneApp -> showAppListIfEnabled(Constants.FLAG_SET_HEADPHONE_APP)
             R.id.swipeDownAction -> binding.swipeDownSelectLayout.visibility = View.VISIBLE
             R.id.notifications -> updateSwipeDownAction(Constants.SwipeDownAction.NOTIFICATIONS)
             R.id.search -> updateSwipeDownAction(Constants.SwipeDownAction.SEARCH)
@@ -216,6 +218,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
 
             R.id.swipeLeftApp -> toggleSwipeLeft()
             R.id.swipeRightApp -> toggleSwipeRight()
+            R.id.headphoneApp -> toggleHeadphoneApp()
             R.id.toggleLock -> startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
         return true
@@ -253,6 +256,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
         binding.dateOnly.setOnClickListener(this)
         binding.swipeLeftApp.setOnClickListener(this)
         binding.swipeRightApp.setOnClickListener(this)
+        binding.headphoneApp.setOnClickListener(this)
         binding.swipeDownAction.setOnClickListener(this)
         binding.search.setOnClickListener(this)
         binding.notifications.setOnClickListener(this)
@@ -290,6 +294,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
         binding.appThemeText.setOnLongClickListener(this)
         binding.swipeLeftApp.setOnLongClickListener(this)
         binding.swipeRightApp.setOnLongClickListener(this)
+        binding.headphoneApp.setOnLongClickListener(this)
         binding.toggleLock.setOnLongClickListener(this)
     }
 
@@ -334,6 +339,30 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
         } else {
             binding.swipeRightApp.setTextColor(requireContext().getColorFromAttr(R.attr.primaryColorTrans50))
             requireContext().showToast(getString(R.string.swipe_right_app_disabled))
+        }
+    }
+
+    private fun toggleHeadphoneApp() {
+        prefs.headphoneAppEnabled = !prefs.headphoneAppEnabled
+        requireContext().showToast(getString(
+            if (prefs.headphoneAppEnabled) R.string.headphone_app_enabled
+            else R.string.headphone_app_disabled
+        ))
+        populateHeadphoneApp()
+        viewModel.refreshHome(false)
+    }
+
+    private fun populateHeadphoneApp() {
+        val name = prefs.appNameHeadphone
+        if (name.isNotEmpty() && prefs.headphoneAppEnabled) {
+            binding.headphoneApp.text = name
+            binding.headphoneApp.setTextColor(requireContext().getColorFromAttr(R.attr.primaryColor))
+        } else if (name.isNotEmpty()) {
+            binding.headphoneApp.text = name
+            binding.headphoneApp.setTextColor(requireContext().getColorFromAttr(R.attr.primaryColorTrans50))
+        } else {
+            binding.headphoneApp.text = getString(R.string.off)
+            binding.headphoneApp.setTextColor(requireContext().getColorFromAttr(R.attr.primaryColorTrans50))
         }
     }
 

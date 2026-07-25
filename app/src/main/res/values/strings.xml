@@ -191,4 +191,7 @@
     <string name="music_artwork" translatable="false">Album art</string>
     <string name="music_unknown_title" translatable="false">Unknown</string>
     <string name="music_unknown_artist" translatable="false">Unknown artist</string>
+    <string name="headphone_app">Headphone app</string>
+    <string name="headphone_app_enabled">Headphone app enabled</string>
+    <string name="headphone_app_disabled">Headphone app disabled</string>
 </resources>

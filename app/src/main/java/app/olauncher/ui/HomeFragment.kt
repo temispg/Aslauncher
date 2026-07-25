@@ -7,6 +7,9 @@ import android.content.pm.LauncherApps
 import android.content.res.Configuration
 import android.graphics.Outline
 import android.graphics.drawable.GradientDrawable
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
@@ -73,6 +76,8 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
     private lateinit var widgetPagerAdapter: WidgetPagerAdapter
     private var widgetPageCallback: ViewPager2.OnPageChangeCallback? = null
     private var mediaRepository: MediaPlaybackRepository? = null
+    private var audioManager: AudioManager? = null
+    private var audioDeviceCallback: AudioDeviceCallback? = null
 
     private data class RenderedMusic(
         val title: String,
@@ -106,7 +111,7 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
         widgetHostManager = WidgetHostManager.get(requireContext())
         mediaRepository = MediaPlaybackRepository(requireContext())
         homeAppViews = with(binding) {
-            listOf(homeApp1, homeApp2, homeApp3, homeApp4, homeApp5, homeApp6, homeApp7, homeApp8)
+            listOf(homeAppHeadphone, homeApp1, homeApp2, homeApp3, homeApp4, homeApp5, homeApp6, homeApp7, homeApp8)
         }
         initWidgetPager()
         initMusicWidget()
@@ -116,6 +121,7 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
         setHomeAlignment(prefs.homeAlignment)
         initSwipeTouchListener()
         initClickListeners()
+        initHeadphoneListener()
     }
 
     override fun onResume() {
@@ -146,6 +152,7 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
             R.id.date -> openCalendarApp()
             R.id.setDefaultLauncher -> viewModel.resetLauncherLiveData.call()
             R.id.tvScreenTime -> openScreenTimeDigitalWellbeing()
+            R.id.homeAppHeadphone -> headphoneAppClicked()
 
             else -> {
                 try { // Launch app
@@ -184,6 +191,7 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
 
     override fun onLongClick(view: View): Boolean {
         when (view.id) {
+            R.id.homeAppHeadphone -> showAppList(Constants.FLAG_SET_HEADPHONE_APP, prefs.appNameHeadphone.isNotEmpty(), true)
             R.id.homeApp1 -> showAppList(Constants.FLAG_SET_HOME_APP_1, prefs.appName1.isNotEmpty(), true)
             R.id.homeApp2 -> showAppList(Constants.FLAG_SET_HOME_APP_2, prefs.appName2.isNotEmpty(), true)
             R.id.homeApp3 -> showAppList(Constants.FLAG_SET_HOME_APP_3, prefs.appName3.isNotEmpty(), true)
@@ -267,6 +275,7 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
     private fun initSwipeTouchListener() {
         val context = requireContext()
         binding.mainLayout.setOnTouchListener(getSwipeGestureListener(context))
+        binding.homeAppHeadphone.setOnTouchListener(getViewSwipeTouchListener(context, binding.homeAppHeadphone))
         binding.homeApp1.setOnTouchListener(getViewSwipeTouchListener(context, binding.homeApp1))
         binding.homeApp2.setOnTouchListener(getViewSwipeTouchListener(context, binding.homeApp2))
         binding.homeApp3.setOnTouchListener(getViewSwipeTouchListener(context, binding.homeApp3))
@@ -291,6 +300,7 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
         binding.tvScreenTime.setOnLongClickListener(this)
 
         // These fire only on d-pad/keyboard events; touch is consumed by ViewSwipeTouchListener
+        binding.homeAppHeadphone.setOnClickListener(this)
         binding.homeApp1.setOnClickListener(this)
         binding.homeApp2.setOnClickListener(this)
         binding.homeApp3.setOnClickListener(this)
@@ -299,6 +309,7 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
         binding.homeApp6.setOnClickListener(this)
         binding.homeApp7.setOnClickListener(this)
         binding.homeApp8.setOnClickListener(this)
+        binding.homeAppHeadphone.setOnLongClickListener(this)
         binding.homeApp1.setOnLongClickListener(this)
         binding.homeApp2.setOnLongClickListener(this)
         binding.homeApp3.setOnLongClickListener(this)
@@ -314,6 +325,7 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
         binding.homeAppsLayout.gravity = horizontalGravity or verticalGravity
         binding.dateTimeLayout.gravity = horizontalGravity
         binding.musicWidget.gravity = horizontalGravity
+        binding.homeAppHeadphone.gravity = horizontalGravity
         binding.homeApp1.gravity = horizontalGravity
         binding.homeApp2.gravity = horizontalGravity
         binding.homeApp3.gravity = horizontalGravity
@@ -435,6 +447,7 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
             populateScreenTime()
 
         populateHomeApps()
+        updateHeadphoneAppVisibility()
         updateHomeAppsBounds()
     }
 
@@ -712,6 +725,7 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
     }
 
     private fun hideHomeApps() {
+        binding.homeAppHeadphone.visibility = View.GONE
         binding.homeApp1.visibility = View.GONE
         binding.homeApp2.visibility = View.GONE
         binding.homeApp3.visibility = View.GONE
@@ -791,6 +805,53 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
             isShortcut = prefs.getIsShortcut(location),
             userString = prefs.getAppUser(location)
         )
+    }
+
+    private fun headphoneAppClicked() {
+        launchAppOrShortcut(
+            appName = prefs.appNameHeadphone,
+            packageName = prefs.appPackageHeadphone,
+            activityClassName = prefs.appActivityClassNameHeadphone,
+            shortcutId = null,
+            isShortcut = false,
+            userString = prefs.appUserHeadphone
+        )
+    }
+
+    private fun initHeadphoneListener() {
+        audioManager = requireContext().getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        audioDeviceCallback = object : AudioDeviceCallback() {
+            override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) {
+                activity?.runOnUiThread { updateHeadphoneAppVisibility() }
+            }
+
+            override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) {
+                activity?.runOnUiThread { updateHeadphoneAppVisibility() }
+            }
+        }.also {
+            audioManager?.registerAudioDeviceCallback(it, null)
+        }
+    }
+
+    private fun isHeadphoneConnected(): Boolean {
+        val am = audioManager ?: return false
+        return am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any {
+            it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+                it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+                it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
+                it.type == AudioDeviceInfo.TYPE_USB_HEADSET
+        }
+    }
+
+    private fun updateHeadphoneAppVisibility() {
+        val shouldShow = prefs.headphoneAppEnabled &&
+            prefs.appPackageHeadphone.isNotEmpty() &&
+            isPackageInstalled(requireContext(), prefs.appPackageHeadphone, prefs.appUserHeadphone) &&
+            isHeadphoneConnected()
+        binding.homeAppHeadphone.isVisible = shouldShow
+        if (shouldShow) binding.homeAppHeadphone.text = prefs.appNameHeadphone
+        updateHomeAppsBounds()
     }
 
     private fun openSwipeRightApp() {
@@ -1014,6 +1075,9 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
     }
 
     override fun onDestroyView() {
+        audioDeviceCallback?.let { audioManager?.unregisterAudioDeviceCallback(it) }
+        audioDeviceCallback = null
+        audioManager = null
         widgetPageCallback?.let(binding.widgetPager::unregisterOnPageChangeCallback)
         widgetPageCallback = null
         if (::widgetPagerAdapter.isInitialized) widgetPagerAdapter.clear()
@@ -1026,7 +1090,7 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
 
     private companion object {
         const val UNMEASURED = -1
-        const val HOME_APPS_GAP_DP = -5
+        const val HOME_APPS_GAP_DP = 0
         const val MIN_APP_PADDING_DP = 2
         const val MAX_APP_PADDING_DP = 24
     }

@@ -110,6 +110,7 @@ class MainViewModel(
             Constants.FLAG_SET_CLOCK_APP -> saveClockApp(appModel)
             Constants.FLAG_SET_CALENDAR_APP -> saveCalendarApp(appModel)
             Constants.FLAG_SET_SCREEN_TIME_APP -> saveScreenTimeApp(appModel)
+            Constants.FLAG_SET_HEADPHONE_APP -> saveHeadphoneApp(appModel)
         }
     }
 
@@ -346,6 +347,17 @@ class MainViewModel(
             prefs.screenTimeAppUser = appModel.user.toString()
             prefs.screenTimeAppClassName = appModel.activityClassName
         }
+    }
+
+    private fun saveHeadphoneApp(appModel: AppModel) {
+        if (appModel is AppModel.App) {
+            prefs.appNameHeadphone = appModel.appLabel
+            prefs.appPackageHeadphone = appModel.appPackage
+            prefs.appUserHeadphone = appModel.user.toString()
+            prefs.appActivityClassNameHeadphone = appModel.activityClassName
+            prefs.headphoneAppEnabled = true
+        }
+        refreshHome(false)
     }
 
     fun firstOpen(value: Boolean) {

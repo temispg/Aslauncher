@@ -99,6 +99,11 @@ class Prefs(context: Context) {
     private val SCREEN_TIME_APP_PACKAGE = "SCREEN_TIME_APP_PACKAGE"
     private val SCREEN_TIME_APP_USER = "SCREEN_TIME_APP_USER"
     private val SCREEN_TIME_APP_CLASS_NAME = "SCREEN_TIME_APP_CLASS_NAME"
+    private val HEADPHONE_APP_ENABLED = "HEADPHONE_APP_ENABLED"
+    private val APP_NAME_HEADPHONE = "APP_NAME_HEADPHONE"
+    private val APP_PACKAGE_HEADPHONE = "APP_PACKAGE_HEADPHONE"
+    private val APP_ACTIVITY_CLASS_NAME_HEADPHONE = "APP_ACTIVITY_CLASS_NAME_HEADPHONE"
+    private val APP_USER_HEADPHONE = "APP_USER_HEADPHONE"
 
     private val IS_SHORTCUT_1 = "IS_SHORTCUT_1"
     private val SHORTCUT_ID_1 = "SHORTCUT_ID_1"
@@ -485,6 +490,26 @@ class Prefs(context: Context) {
         get() = prefs.getString(SCREEN_TIME_APP_CLASS_NAME, "").toString()
         set(value) = prefs.edit { putString(SCREEN_TIME_APP_CLASS_NAME, value).apply() }
 
+    var headphoneAppEnabled: Boolean
+        get() = prefs.getBoolean(HEADPHONE_APP_ENABLED, false)
+        set(value) = prefs.edit { putBoolean(HEADPHONE_APP_ENABLED, value).apply() }
+
+    var appNameHeadphone: String
+        get() = prefs.getString(APP_NAME_HEADPHONE, "").toString()
+        set(value) = prefs.edit { putString(APP_NAME_HEADPHONE, value).apply() }
+
+    var appPackageHeadphone: String
+        get() = prefs.getString(APP_PACKAGE_HEADPHONE, "").toString()
+        set(value) = prefs.edit { putString(APP_PACKAGE_HEADPHONE, value).apply() }
+
+    var appActivityClassNameHeadphone: String?
+        get() = prefs.getString(APP_ACTIVITY_CLASS_NAME_HEADPHONE, "").toString()
+        set(value) = prefs.edit { putString(APP_ACTIVITY_CLASS_NAME_HEADPHONE, value).apply() }
+
+    var appUserHeadphone: String
+        get() = prefs.getString(APP_USER_HEADPHONE, "").toString()
+        set(value) = prefs.edit { putString(APP_USER_HEADPHONE, value).apply() }
+
     var isShortcut1: Boolean
         get() = prefs.getBoolean(IS_SHORTCUT_1, false)
         set(value) = prefs.edit { putBoolean(IS_SHORTCUT_1, value) }
@@ -671,6 +696,7 @@ class Prefs(context: Context) {
         if (screenTimeAppPackage == packageName) screenTimeAppClassName = activityClassName
         if (appPackageSwipeLeft == packageName) appActivityClassNameSwipeLeft = activityClassName
         if (appPackageSwipeRight == packageName) appActivityClassNameRight = activityClassName
+        if (appPackageHeadphone == packageName) appActivityClassNameHeadphone = activityClassName
     }
 
     fun getAppRenameLabel(appPackage: String): String = prefs.getString(appPackage, "").toString()
